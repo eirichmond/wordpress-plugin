@@ -1,8 +1,10 @@
 {
     "name": "wordpress-plugin",
-    "description": "A plugin to create a new WordPress plugin",
-    "version": "0.0.1",
+    "description": "Skills and slash commands for planning, building and auditing modern WordPress plugins (WordPress 7.1+, PHP 8.2+, WPCS, blocks, REST, Abilities API, testing).",
+    "version": "0.2.0",
     "author": {
         "name": "Elliott Richmond"
-    }
- }
+    },
+    "license": "GPL-2.0-or-later",
+    "keywords": ["wordpress", "wordpress-plugin", "php", "gutenberg", "wpcs"]
+}

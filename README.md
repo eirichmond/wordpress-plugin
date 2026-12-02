@@ -4,7 +4,7 @@ A [Claude Code plugin](https://docs.anthropic.com/en/docs/claude-code/plugins) t
 
 ## What It Does
 
-This plugin adds four things to your Claude Code sessions:
+This plugin adds a core skill plus four slash commands to your Claude Code sessions:
 
 ### 1. WordPress Plugin Developer Skill
 
@@ -56,6 +56,16 @@ By default it reads `TASKS.md`. You can pass a specific file if you have multipl
 ```
 
 After each task, Claude pauses to check in before continuing. This gives you a chance to review the code, suggest changes, or adjust direction.
+
+### 5. `/plugin-status` Command
+
+A read-only audit of the codebase against a task list. It inspects the actual code rather than trusting the checkboxes, and flags stubs, missing DocBlocks, security gaps (nonces, capability checks, sanitisation, escaping) and tasks whose checkbox doesn't match reality.
+
+```
+/plugin-status
+```
+
+Defaults to `TASKS.md`; pass a file to audit a different list. It never changes any files.
 
 ## Installation
 
@@ -158,14 +168,14 @@ Claude will write the code following all the same standards - strict types, WPCS
 
 | Command | File | Purpose |
 |---|---|---|
-| `/plugin-plan` | `commands/plugin-plan/SKILL.md` | Run a discovery conversation and produce a PRD |
-| `/plugin-tasks` | `commands/plugin-tasks/SKILL.md` | Generate a sequential task list from a PRD file |
-| `/plugin-build` | `commands/plugin-build/SKILL.md` | Execute a task list step-by-step with verification |
-| `/plugin-status` | `commands/plugin-status/SKILL.md` | *(Planned)* |
+| `/plugin-plan` | `skills/plugin-plan/SKILL.md` | Run a discovery conversation and produce a PRD |
+| `/plugin-tasks` | `skills/plugin-tasks/SKILL.md` | Generate a sequential task list from a PRD file |
+| `/plugin-build` | `skills/plugin-build/SKILL.md` | Execute a task list step-by-step with verification |
+| `/plugin-status` | `skills/plugin-status/SKILL.md` | Read-only audit of the code against the task list |
 
 ### Reference Files
 
-The skill uses progressive disclosure - core patterns are in the main skill file, and detailed templates and examples are in reference files that Claude loads only when needed:
+The skill uses progressive disclosure - core patterns are in the main skill file, and detailed templates and examples are in reference files under `skills/wordpress-plugin-developer/references/` that Claude loads only when needed:
 
 | File | Contents |
 |---|---|
@@ -175,13 +185,15 @@ The skill uses progressive disclosure - core patterns are in the main skill file
 | `references/rest-api.md` | Full `WP_REST_Controller` example with CRUD routes, permission callbacks, schema |
 | `references/testing.md` | PHPUnit config, `.wp-env.json`, `WP_UnitTestCase` examples, Playwright e2e setup |
 | `references/lifecycle.md` | Activator/Deactivator classes, `dbDelta()`, cron scheduling, `uninstall.php`, WP-CLI commands |
+| `references/abilities.md` | Abilities API registration, schemas, annotations, 7.1 `meta.public` exposure and hooks, tests |
+| `references/git-workflow.md` | Scoping git to the plugin directory during `/plugin-build` (`$PLUGIN_DIR`, `-C`, nested-repo detection) |
 
 ## Target Environment
 
 Plugins built with this tool target:
 
 - **PHP 8.2+** - strict types, typed properties, enums, readonly, match expressions, named arguments
-- **WordPress 6.7+** - current APIs only, no deprecated functions
+- **WordPress 7.1+** - current APIs only, no deprecated functions (always-iframed editor, Abilities API `meta.public`)
 - **Composer** - PSR-4 autoloading, PHPCS, PHPUnit, PHPStan as dev dependencies
 - **Node/npm** - `@wordpress/scripts` for block compilation and asset bundling
 - **wp-env** - local development and test environment
@@ -207,6 +219,7 @@ plugin-name/
 │   ├── Taxonomies/           # Custom taxonomies
 │   ├── Blocks/               # Server-side block logic
 │   ├── REST/                 # REST API controllers
+│   ├── Abilities/            # Abilities API registrations
 │   ├── CLI/                  # WP-CLI commands
 │   └── Services/             # Business logic
 ├── src-blocks/               # Block source (JS/CSS per block)
@@ -233,9 +246,9 @@ plugin-name/
 To modify the plugin's behaviour:
 
 - **Coding standards and patterns**: Edit `skills/wordpress-plugin-developer/SKILL.md`
-- **Detailed examples and templates**: Edit the relevant file in `references/`
-- **Task generation workflow**: Edit `commands/plugin-tasks/SKILL.md`
-- **Build execution workflow**: Edit `commands/plugin-build/SKILL.md`
+- **Detailed examples and templates**: Edit the relevant file in `skills/wordpress-plugin-developer/references/`
+- **Task generation workflow**: Edit `skills/plugin-tasks/SKILL.md`
+- **Build execution workflow**: Edit `skills/plugin-build/SKILL.md`
 - **Plugin metadata**: Edit `.claude-plugin/plugin.json`
 
 Skill and command files use YAML frontmatter for metadata (`name`, `description`, `allowed-tools`, etc.) followed by markdown instructions that Claude follows at runtime.

@@ -225,42 +225,85 @@ Or register a single block:
 register_block_type( PLUGIN_NAME_DIR . 'build/example-block' );
 ```
 
+## The Iframed Editor (WordPress 7.1+)
+
+Since WordPress 7.1 the post editor is **always** rendered in an iframe — regardless of theme type, the `apiVersion` of registered blocks, or legacy meta boxes. (In 7.0 it was only iframed when every block was `apiVersion` 3+.) Blocks and editor plugins must work inside it:
+
+- **Use `apiVersion: 3`** in every `block.json` and always spread `useBlockProps()` onto the block's root element.
+- **Never reach for the global `document` or `window`** to touch editor content. In editor code they point at the admin page, not the canvas. Get the right document from an element inside the canvas:
+
+```jsx
+import { useRefEffect } from '@wordpress/compose';
+import { useBlockProps } from '@wordpress/block-editor';
+
+export default function Edit() {
+	// useRefEffect attaches on mount and cleans up on unmount.
+	const ref = useRefEffect( ( element ) => {
+		// The canvas document and window — not the admin page's globals.
+		const { ownerDocument } = element;
+		const { defaultView } = ownerDocument;
+
+		const onResize = () => {
+			// e.g. recalculate layout using defaultView.innerWidth.
+		};
+
+		defaultView.addEventListener( 'resize', onResize );
+
+		return () => {
+			defaultView.removeEventListener( 'resize', onResize );
+		};
+	}, [] );
+
+	return <div { ...useBlockProps( { ref } ) }>…</div>;
+}
+```
+
+- **Load canvas styles through `block.json`** (`editorStyle`, `style`) or the `enqueue_block_assets` hook. Styles enqueued with `admin_enqueue_scripts` load into the admin page outside the iframe and won't reach block content. Keep `enqueue_block_editor_assets` for editor UI (sidebars, panels, plugins), not for styling content.
+- **Third-party libraries** that measure or query the DOM (sliders, maps, masonry) must be initialised against `ownerDocument`/`defaultView`, not the globals.
+
 ## Interactivity API
 
 For blocks that need client-side interactivity without a full React app. Uses server-rendered HTML with declarative directives.
 
 ### render.php with Interactivity API
 
+Use **context** (`data-wp-context`) for per-instance values so each block on the page has its own state. Global `state` is shared by every instance of the namespace — putting `isOpen` there would open and close every accordion at once.
+
 ```php
 <?php
 declare(strict_types=1);
 
-wp_interactivity_state( 'plugin-name/accordion', [
-    'isOpen' => false,
-] );
+// Unique per instance so multiple blocks on one page don't share an ID.
+$content_id = wp_unique_id( 'plugin-name-accordion-' );
 ?>
 <div
-    <?php echo get_block_wrapper_attributes(); ?>
-    data-wp-interactive="plugin-name/accordion"
+	<?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>
+	data-wp-interactive="plugin-name/accordion"
+	<?php echo wp_interactivity_data_wp_context( [ 'isOpen' => false ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>
 >
-    <button
-        data-wp-on--click="actions.toggle"
-        data-wp-bind--aria-expanded="state.isOpen"
-        aria-controls="accordion-content"
-    >
-        <?php echo esc_html( $attributes['heading'] ?? __( 'Toggle', 'plugin-name' ) ); ?>
-        <span data-wp-text="state.isOpen ? '▲' : '▼'"></span>
-    </button>
+	<button
+		type="button"
+		data-wp-on--click="actions.toggle"
+		data-wp-bind--aria-expanded="context.isOpen"
+		aria-expanded="false"
+		aria-controls="<?php echo esc_attr( $content_id ); ?>"
+	>
+		<?php echo esc_html( $attributes['heading'] ?? __( 'Toggle', 'plugin-name' ) ); ?>
+		<span data-wp-text="state.icon" aria-hidden="true">▼</span>
+	</button>
 
-    <div
-        id="accordion-content"
-        data-wp-bind--hidden="!state.isOpen"
-        data-wp-class--is-visible="state.isOpen"
-    >
-        <?php echo wp_kses_post( $content ); ?>
-    </div>
+	<div
+		id="<?php echo esc_attr( $content_id ); ?>"
+		data-wp-bind--hidden="!context.isOpen"
+		data-wp-class--is-visible="context.isOpen"
+		hidden
+	>
+		<?php echo wp_kses_post( $content ); ?>
+	</div>
 </div>
 ```
+
+Directives take a **reference** to a value (`state.x`, `context.x`, `actions.x`, optionally negated with `!`) — never an expression. `data-wp-text="state.isOpen ? '▲' : '▼'"` does not work. Put any logic in a derived-state getter in the store (like `state.icon` below), and render the initial value server-side so there's no flash before hydration.
 
 ### view.js (Interactivity Store)
 
@@ -268,14 +311,22 @@ wp_interactivity_state( 'plugin-name/accordion', [
 import { store, getContext } from '@wordpress/interactivity';
 
 store( 'plugin-name/accordion', {
-    actions: {
-        toggle() {
-            const state = store( 'plugin-name/accordion' ).state;
-            state.isOpen = ! state.isOpen;
-        },
-    },
+	state: {
+		// Derived state: computed per instance from the element's context.
+		get icon() {
+			return getContext().isOpen ? '▲' : '▼';
+		},
+	},
+	actions: {
+		toggle() {
+			const context = getContext();
+			context.isOpen = ! context.isOpen;
+		},
+	},
 } );
 ```
+
+Use `wp_interactivity_state()` in PHP only for values that are genuinely shared across every instance (e.g. a global cart count, translated strings, REST URLs).
 
 ### block.json additions for Interactivity API
 

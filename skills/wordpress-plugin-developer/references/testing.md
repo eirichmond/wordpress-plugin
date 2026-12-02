@@ -28,6 +28,8 @@ npx wp-env start
 
 ## PHPUnit Configuration (phpunit.xml.dist)
 
+This config targets **PHPUnit 9.6**, together with `yoast/phpunit-polyfills`. As of WordPress 7.1 (checked against `wordpress-develop` 7.1 and trunk), core's own test suite still requires `yoast/phpunit-polyfills ^1.1.0`, which tops out at PHPUnit 9 — so 9.6 is the safe choice for `WP_UnitTestCase` integration tests. Don't bump to PHPUnit 10+ unless you've confirmed the WordPress version you test against supports it — the `convert*ToExceptions` attributes below were removed in PHPUnit 10, and the WP test bootstrap will refuse to run on unsupported versions.
+
 ```xml
 <?xml version="1.0"?>
 <phpunit
@@ -74,6 +76,11 @@ if ( 'unit' === $suite ) {
 
 // Integration tests — load WordPress test framework.
 $_tests_dir = getenv( 'WP_TESTS_DIR' ) ?: '/tmp/wordpress-tests-lib';
+
+// The WP test suite requires the Yoast PHPUnit Polyfills; point it at Composer's copy.
+if ( ! defined( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH' ) ) {
+    define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' );
+}
 
 if ( ! file_exists( "{$_tests_dir}/includes/functions.php" ) ) {
     echo "Could not find WordPress test framework at {$_tests_dir}.\n";

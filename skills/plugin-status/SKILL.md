@@ -30,7 +30,8 @@ For each task, verify whether the work described actually exists in the code. Do
 - **Function/class existence**: Does the function, class, hook registration, or route actually exist? (`Grep` for function names, class names, `add_action`, `register_post_type`, `register_rest_route`, etc.)
 - **Implementation completeness**: Is it a stub or a real implementation? Read the file and check for placeholder comments like `// TODO`, empty method bodies, or missing logic.
 - **DocBlocks**: Does the function have a proper DocBlock with `@param` and `@return`?
-- **Security**: For tasks involving forms, AJAX, or REST endpoints — is there a nonce check, capability check, and input sanitisation?
+- **Security**: For tasks involving forms, AJAX, or REST endpoints — is there a nonce check, capability check, and input sanitisation? For abilities — is there a real `permission_callback` (not `__return_true` on anything that writes), an `input_schema`, and honest `readonly`/`destructive` annotations?
+- **Iframed editor (WP 7.1+)**: Does editor JS use the global `document`/`window` to reach block content instead of `ownerDocument`/`defaultView`?
 - **Tests**: If the task mentions a test, does that test file exist and does it contain relevant assertions?
 
 Don't run tests or execute code. This is a read-only audit.

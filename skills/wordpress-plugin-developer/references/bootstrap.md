@@ -11,7 +11,7 @@ Full templates for the main plugin file, Composer configuration, PHPCS ruleset, 
  * Plugin URI:        https://example.com/plugin-name
  * Description:       Brief description of the plugin.
  * Version:           1.0.0
- * Requires at least: 6.7
+ * Requires at least: 7.1
  * Requires PHP:      8.2
  * Author:            Author Name
  * Author URI:        https://example.com
@@ -19,7 +19,6 @@ Full templates for the main plugin file, Composer configuration, PHPCS ruleset, 
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       plugin-name
  * Domain Path:       /languages
- * Update URI:        https://example.com/plugin-name
  */
 
 declare(strict_types=1);
@@ -61,6 +60,9 @@ register_activation_hook( __FILE__, [ Activator::class, 'activate' ] );
 register_deactivation_hook( __FILE__, [ Deactivator::class, 'deactivate' ] );
 ```
 
+> **`Update URI`**: only add this header for plugins that are *not* hosted on WordPress.org (private/commercial plugins with their own updater). Setting it on a WordPress.org plugin stops it receiving updates from WordPress.org.
+
+
 ## Composer Configuration
 
 ```json
@@ -76,7 +78,7 @@ register_deactivation_hook( __FILE__, [ Deactivator::class, 'deactivate' ] );
         "wp-coding-standards/wpcs": "^3.0",
         "phpcompatibility/phpcompatibility-wp": "*",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
-        "phpunit/phpunit": "^10.0",
+        "phpunit/phpunit": "^9.6",
         "phpstan/phpstan": "^1.0",
         "szepeviktor/phpstan-wordpress": "^1.0",
         "yoast/phpunit-polyfills": "^2.0"
@@ -137,7 +139,7 @@ register_deactivation_hook( __FILE__, [ Deactivator::class, 'deactivate' ] );
     </rule>
 
     <!-- Minimum WordPress version for deprecated function checks -->
-    <config name="minimum_wp_version" value="6.7"/>
+    <config name="minimum_wp_version" value="7.1"/>
 
     <!-- PHP compatibility checks -->
     <rule ref="PHPCompatibilityWP"/>
