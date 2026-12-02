@@ -76,7 +76,7 @@ Use this exact structure:
 - **Every task must be testable in isolation.** If a task can't be verified on its own, break it down further.
 - **Tasks must be sequential.** No task should depend on something that comes later in the list.
 - **Keep tasks small.** Each task should be completable in a single focused session. If a task description needs more than two sentences, it's too big — split it.
-- **Group logically.** Common groups: Data Layer, Admin UI, Frontend Output, REST API, Block Editor, CLI Commands, Testing, Documentation. Only include groups relevant to the feature.
+- **Group logically.** Common groups: Data Layer, Admin UI, Frontend Output, REST API, Abilities, Block Editor, CLI Commands, Testing, Documentation. Only include groups relevant to the feature.
 - **Include the test for each task.** This can be "verify in admin", "run PHPUnit test X", "check REST endpoint returns 200", "confirm block renders in editor", etc. The point is that the developer knows exactly how to confirm the step is done before moving on.
 - **Include file paths where possible.** If a task creates or modifies a file, mention which file.
 - **Don't include boilerplate setup tasks that already exist.** Check the project first.

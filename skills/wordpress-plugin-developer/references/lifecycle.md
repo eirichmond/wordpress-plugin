@@ -20,9 +20,12 @@ class Activator {
         self::create_tables();
         self::set_default_options();
 
-        // Flush rewrite rules after registering CPTs.
-        // CPTs must be registered before this runs.
-        Plugin::get_instance();
+        // `init` has already fired by the time the activation hook runs, so
+        // hooking registration onto `init` (e.g. via Plugin::get_instance())
+        // would never register the CPTs before the flush. Call the
+        // registration methods directly, then flush.
+        PostTypes\Item_Post_Type::register();
+        Taxonomies\Item_Category::register();
         flush_rewrite_rules();
     }
 
@@ -37,10 +40,10 @@ class Activator {
         }
 
         global $wp_version;
-        if ( version_compare( $wp_version, '6.7', '<' ) ) {
+        if ( version_compare( $wp_version, '7.1', '<' ) ) {
             deactivate_plugins( plugin_basename( PLUGIN_NAME_FILE ) );
             wp_die(
-                esc_html__( 'This plugin requires WordPress 6.7 or higher.', 'plugin-name' ),
+                esc_html__( 'This plugin requires WordPress 7.1 or higher.', 'plugin-name' ),
                 esc_html__( 'Plugin Activation Error', 'plugin-name' ),
                 [ 'back_link' => true ]
             );
@@ -58,11 +61,12 @@ class Activator {
         // - TWO spaces before PRIMARY KEY (not one, not a tab).
         // - KEY (not INDEX) for secondary indexes.
         // - Must use the full column definition even for updates.
+        // - No DEFAULT on TEXT/BLOB columns (longtext etc.) — strict MySQL rejects it.
         $sql = "CREATE TABLE {$table_name} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             user_id bigint(20) unsigned NOT NULL DEFAULT 0,
             title varchar(255) NOT NULL DEFAULT '',
-            content longtext NOT NULL DEFAULT '',
+            content longtext NOT NULL,
             status varchar(20) NOT NULL DEFAULT 'active',
             sort_order int(11) NOT NULL DEFAULT 0,
             created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -93,6 +97,8 @@ class Activator {
     }
 }
 ```
+
+The CPT and taxonomy classes should expose a static `register()` method that is also what `Plugin` hooks onto `init`, so activation and normal requests register exactly the same thing.
 
 ## Deactivator
 
@@ -213,42 +219,87 @@ wp_clear_scheduled_hook( 'plugin_name_hourly_cleanup' );
 
 ## Database Migrations
 
-Check the stored DB version on `plugins_loaded` and run migrations when needed:
+Check the stored DB version on `plugins_loaded` and run each migration once, in order. Keep migrations as static methods on a dedicated class and hook a named method — not a closure — so `self::` resolves and other code can unhook it.
 
 ```php
-add_action( 'plugins_loaded', static function (): void {
-    $current_version = get_option( 'plugin_name_db_version', '0.0.0' );
+<?php
 
-    if ( version_compare( $current_version, '1.1.0', '<' ) ) {
-        self::migrate_to_1_1_0();
-        update_option( 'plugin_name_db_version', '1.1.0' );
-    }
+declare(strict_types=1);
 
-    if ( version_compare( $current_version, '1.2.0', '<' ) ) {
-        self::migrate_to_1_2_0();
-        update_option( 'plugin_name_db_version', '1.2.0' );
-    }
-} );
+namespace PluginName;
 
-private static function migrate_to_1_1_0(): void {
-    global $wpdb;
+final class Migrations {
 
-    $table_name = $wpdb->prefix . 'plugin_name_items';
+	/**
+	 * Migration methods keyed by the DB version they upgrade to, oldest first.
+	 */
+	private const MIGRATIONS = [
+		'1.1.0' => 'migrate_to_1_1_0',
+		'1.2.0' => 'migrate_to_1_2_0',
+	];
 
-    // Add a new column — dbDelta handles this if you rerun the full CREATE TABLE.
-    // Or do it manually for simple additions:
-    $column_exists = $wpdb->get_results(
-        $wpdb->prepare(
-            "SHOW COLUMNS FROM {$table_name} LIKE %s",
-            'priority'
-        )
-    );
+	/**
+	 * Registers the migration runner.
+	 *
+	 * @return void
+	 */
+	public static function register(): void {
+		add_action( 'plugins_loaded', [ self::class, 'maybe_migrate' ] );
+	}
 
-    if ( empty( $column_exists ) ) {
-        $wpdb->query( "ALTER TABLE {$table_name} ADD COLUMN priority int(11) NOT NULL DEFAULT 0 AFTER sort_order" );
-    }
+	/**
+	 * Runs every migration newer than the stored DB version.
+	 *
+	 * @return void
+	 */
+	public static function maybe_migrate(): void {
+		$current_version = (string) get_option( 'plugin_name_db_version', '0.0.0' );
+
+		foreach ( self::MIGRATIONS as $version => $method ) {
+			if ( version_compare( $current_version, $version, '>=' ) ) {
+				continue;
+			}
+
+			self::$method();
+			update_option( 'plugin_name_db_version', $version );
+		}
+	}
+
+	/**
+	 * Adds the priority column to the items table.
+	 *
+	 * @return void
+	 */
+	private static function migrate_to_1_1_0(): void {
+		global $wpdb;
+
+		$table_name = $wpdb->prefix . 'plugin_name_items';
+
+		// dbDelta() also handles new columns if you rerun the full CREATE TABLE.
+		// For a simple addition, check then ALTER.
+		$column_exists = $wpdb->get_results(
+			$wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'priority' )
+		);
+
+		if ( ! empty( $column_exists ) ) {
+			return;
+		}
+
+		$wpdb->query( "ALTER TABLE {$table_name} ADD COLUMN priority int(11) NOT NULL DEFAULT 0 AFTER sort_order" );
+	}
+
+	/**
+	 * Example placeholder for the next schema change.
+	 *
+	 * @return void
+	 */
+	private static function migrate_to_1_2_0(): void {
+		// Next migration.
+	}
 }
 ```
+
+Call `Migrations::register();` from the main plugin file or `Plugin` constructor.
 
 ## Cron Scheduling
 

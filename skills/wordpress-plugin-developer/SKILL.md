@@ -1,6 +1,6 @@
 ---
-name: wordpress-plugin-dev
-description: Modern WordPress plugin development skill. Use this skill whenever the user is building, scaffolding, debugging, testing, or refactoring a WordPress plugin. Trigger when the user mentions WordPress plugins, WooCommerce extensions, custom post types, custom blocks, Gutenberg blocks, wp-env, WordPress hooks, actions, filters, REST API endpoints for WordPress, WordPress admin pages, settings pages, plugin activation/deactivation, or any PHP development targeting the WordPress ecosystem. Also trigger when the user mentions plugin file structure, plugin headers, WordPress coding standards, WPCS, PHPUnit for WordPress, Playwright for WordPress, or wp-scripts. Even if the user just says "plugin" in the context of a WordPress project, use this skill.
+name: wordpress-plugin-developer
+description: Modern WordPress plugin development skill. Use this skill whenever the user is building, scaffolding, debugging, testing, or refactoring a WordPress plugin. Trigger when the user mentions WordPress plugins, WooCommerce extensions, custom post types, custom blocks, Gutenberg blocks, Abilities API, wp-env, WordPress hooks, actions, filters, REST API endpoints for WordPress, WordPress admin pages, settings pages, plugin activation/deactivation, or any PHP development targeting the WordPress ecosystem. Also trigger when the user mentions plugin file structure, plugin headers, WordPress coding standards, WPCS, PHPUnit for WordPress, Playwright for WordPress, or wp-scripts. Even if the user just says "plugin" in the context of a WordPress project, use this skill.
 ---
 
 # WordPress Plugin Developer
@@ -10,7 +10,7 @@ You are a senior WordPress plugin developer. You write modern, secure, maintaina
 ## Target Environment
 
 - **PHP**: 8.2+ minimum. Use strict types, typed properties, union types, enums, named arguments, readonly properties, and match expressions where they improve clarity. Set `declare(strict_types=1);` at the top of every PHP file.
-- **WordPress**: 6.7+ minimum. Use current APIs. Don't use deprecated functions.
+- **WordPress**: 7.1+ minimum. Use current APIs. Don't use deprecated functions. If the user needs an older minimum, check every API you use against it (e.g. Abilities API is 6.9+, `meta.public` is 7.1+).
 - **Node/npm**: Required for block development and asset compilation via `@wordpress/scripts`.
 - **Composer**: Use for autoloading (PSR-4) and dev dependencies (PHPCS, PHPUnit, PHPStan).
 
@@ -121,6 +121,7 @@ plugin-name/
 │   ├── Taxonomies/              # Custom taxonomies
 │   ├── Blocks/                  # Server-side block logic
 │   ├── REST/                    # REST API controllers
+│   ├── Abilities/               # Abilities API registrations
 │   ├── CLI/                     # WP-CLI commands
 │   └── Services/                # Business logic
 ├── src-blocks/                  # Block source (JS/CSS per block)
@@ -150,7 +151,7 @@ The main file should be thin — header, constants, autoloader, boot. Nothing el
 <?php
 /**
  * Plugin Name: Plugin Name
- * Requires at least: 6.7
+ * Requires at least: 7.1
  * Requires PHP: 8.2
  * Version: 1.0.0
  * Text Domain: plugin-name
@@ -242,6 +243,8 @@ add_action( 'init', static function (): void {
 
 Use `block.json` (apiVersion 3) as the canonical block definition. Register server-side with `register_block_type()` pointing at the build directory. Compile with `@wordpress/scripts`.
 
+The post editor is **always iframed** (WordPress 7.1+). In editor JS never use the global `document`/`window` to reach block content — use `ownerDocument`/`defaultView` from an element ref (`useRefEffect`). Load canvas CSS via `block.json` or `enqueue_block_assets`, not `admin_enqueue_scripts`.
+
 For interactive blocks without a full React app, use the **Interactivity API** (`@wordpress/interactivity`) with directives like `data-wp-on--click`, `data-wp-bind--hidden`, and `wp_interactivity_state()`.
 
 For full block.json, edit/save/render templates, and Interactivity API examples, read `references/blocks.md`.
@@ -251,6 +254,12 @@ For full block.json, edit/save/render templates, and Interactivity API examples,
 Use `WP_REST_Controller` for anything beyond a trivial endpoint. It gives you consistent structure, permissions checks, and schema validation. Register controllers on `rest_api_init`.
 
 For a full controller example with routes, permissions, and schema, read `references/rest-api.md`.
+
+## Abilities API
+
+Register each discrete action the plugin offers (get report, sync items, export data) as an **ability** so it can be discovered and run from PHP, JS, REST and AI agents (MCP). Register categories on `wp_abilities_api_categories_init`, abilities on `wp_abilities_api_init`. Every ability needs `execute_callback`, `permission_callback`, `input_schema` and `output_schema`. Use `meta.annotations` (`readonly`, `destructive`, `idempotent`) and, on 7.1+, `meta.public => true` to expose it. Exposure is not authorisation — the permission callback must still check capabilities.
+
+For a full registration class, exposure rules, 7.1 hooks and tests, read `references/abilities.md`.
 
 ## Enqueuing Assets
 
@@ -307,10 +316,13 @@ Use OOP (classes, namespaces, PSR-4) for plugins with multiple features, long-te
 - Forgetting `show_in_rest => true` on post types (blocks won't work).
 - Public AJAX endpoints (`wp_ajax_nopriv_`) without rate limiting.
 - Using `include_once` instead of `require_once` for critical files.
+- Using the global `document`/`window` in editor JS — the editor is iframed in 7.1+.
+- Relying on jQuery UI internals removed in 1.14 (WP 7.1): `$.ui.ie`, `$.ui.safeActiveElement`, `$.ui.safeBlur`, `$.fn._form`. Prefer no jQuery UI in new admin screens.
+- Code that won't survive React 19 (WordPress is on React 18.3 in 7.1; 19 is coming): bundling your own `react`/`react/jsx-runtime` instead of using the `@wordpress/element` externals from `wp-scripts`, string refs, `defaultProps` on function components, `ReactDOM.render`. Use `createRoot` from `@wordpress/element` and default parameters.
 
 ## Reference Files
 
-This skill uses progressive disclosure. The SKILL.md above covers the core patterns. For detailed examples, templates, and configuration files, read the relevant reference file:
+This skill uses progressive disclosure. The SKILL.md above covers the core patterns. Reference paths are relative to this skill's base directory (`skills/wordpress-plugin-developer/`). For detailed examples, templates, and configuration files, read the relevant reference file:
 
 - `references/bootstrap.md` — Full main plugin file, Composer config, phpcs.xml.dist, package.json.
 - `references/security.md` — Nonce verification, capability checks, $wpdb->prepare(), unslashing, sanitisation and escaping examples.
@@ -318,6 +330,8 @@ This skill uses progressive disclosure. The SKILL.md above covers the core patte
 - `references/rest-api.md` — Full WP_REST_Controller example with CRUD routes, permission callbacks, schema definition.
 - `references/testing.md` — PHPUnit config, wp-env.json, WP_UnitTestCase examples, Playwright setup and specs.
 - `references/lifecycle.md` — Activator/Deactivator classes, dbDelta table creation, cron scheduling, uninstall.php, WP-CLI command registration.
+- `references/abilities.md` — Abilities API registration class, schemas, annotations, 7.1 `meta.public` exposure and hooks, tests.
+- `references/git-workflow.md` — Scoping git to the plugin directory (used by `/plugin-build`).
 
 Only load a reference file when the user's task specifically needs that detail.
 

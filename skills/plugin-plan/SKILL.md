@@ -52,6 +52,7 @@ Understand external dependencies:
 - Does it talk to any third-party APIs? Which ones? Are there API keys involved?
 - Does it need to expose its own REST API endpoints?
 - Does it need WP-CLI commands?
+- Should any of its actions be exposed as **Abilities** (Abilities API) so other plugins, scripts or AI agents (via MCP) can discover and run them? Which ones are read-only vs destructive, and who should be allowed to run them?
 - Does it hook into WordPress cron for scheduled tasks?
 
 ### Round 5 — Edge Cases and Constraints
@@ -64,7 +65,7 @@ Catch the things the developer hasn't thought about:
 - Are there performance concerns? (Large datasets, frequent queries, caching needs)
 - Does it need to be translation-ready?
 - Is this going on the WordPress.org repository or is it private/commercial?
-- What's the minimum PHP and WordPress version? (Skill default is PHP 8.2+ and WP 6.7+ — confirm or adjust.)
+- What's the minimum PHP and WordPress version? (Skill default is PHP 8.2+ and WP 7.1+ — confirm or adjust. Lowering the WP minimum below 7.1 means avoiding 7.1-only APIs such as the Abilities `meta.public` flag; below 6.9 means no Abilities API at all.)
 
 ### Adaptive Follow-Up
 
@@ -72,7 +73,7 @@ You won't always need all five rounds. If the plugin is simple, some rounds will
 
 - If the developer mentions a third-party API, dig into authentication, rate limits, error handling, and webhook support.
 - If they mention WooCommerce, ask about which WooCommerce hooks they need, whether it's a payment gateway, shipping method, or product extension.
-- If they mention custom blocks, ask about block attributes, supports, variations, and whether they need the Interactivity API.
+- If they mention custom blocks, ask about block attributes, supports, variations, and whether they need the Interactivity API. Check for any editor JS that touches the DOM directly or third-party libraries (sliders, maps) — these need iframe-safe handling in WordPress 7.1+.
 - If they mention user roles, ask about the specific capabilities needed and what each role should be able to see and do.
 - If something sounds vague, push for specifics. "It should have settings" is not enough — what settings, what types, what are the defaults?
 
@@ -178,6 +179,11 @@ Use this exact structure:
 ## Scheduled Tasks
 
 - [Cron events, frequency, what they do]
+- [Or "None" if not applicable]
+
+## Abilities
+
+- [Ability name (`plugin-name/verb-noun`), what it does, read-only/destructive, required capability, public or private]
 - [Or "None" if not applicable]
 
 ## CLI Commands
